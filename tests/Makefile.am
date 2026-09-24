@@ -289,11 +289,12 @@ endif
 
 # FIXME: pthread tests hangs under qemu-user-static on Fedora 40
 if !CROSS_COMPILING
-ctests += tls-pthread fips-mode-pthread dtls-pthread rng-pthread
+ctests += tls-pthread fips-mode-pthread dtls-pthread rng-pthread mini-eagain-dtls-pthread
 tls_pthread_LDADD = $(LDADD) -lpthread
 fips_mode_pthread_LDADD = $(LDADD) -lpthread
 dtls_pthread_LDADD = $(LDADD) -lpthread
 rng_pthread_LDADD = $(LDADD) -lpthread
+mini_eagain_dtls_pthread_LDADD = $(LDADD) -lpthread
 endif
 
 tls12_rollback_detection_CFLAGS = -DTLS12

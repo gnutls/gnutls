@@ -411,6 +411,21 @@ int _dtls_wait_and_retransmit(gnutls_session_t session)
 {
 	int ret;
 
+	/* A handshake message the caller is waiting for (e.g. the peer's
+	 * Finished) may already be fully parsed into handshake_recv_buffer
+	 * from an earlier opportunistic read. In that case there is nothing
+	 * to wait for or retransmit, but without this check
+	 * RETURN_DTLS_EAGAIN_OR_TIMEOUT() below always returns
+	 * GNUTLS_E_AGAIN in GNUTLS_NONBLOCK mode, so the buffered message is
+	 * never consumed and every subsequent gnutls_handshake() call
+	 * retransmits and fails again. See
+	 * https://gitlab.com/gnutls/gnutls/-/issues/1274
+	 */
+	if (session->internals.handshake_recv_buffer_size > 0) {
+		RESET_TIMER;
+		return 0;
+	}
+
 	if (!(session->internals.flags & GNUTLS_NONBLOCK))
 		ret = _gnutls_io_check_recv(session, TIMER_WINDOW);
 	else
