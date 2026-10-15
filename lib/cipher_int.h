@@ -101,6 +101,9 @@ inline static int _gnutls_cipher_encrypt2(const cipher_hd_st *handle,
 		if (handle->encrypt == NULL) {
 			return (GNUTLS_E_INVALID_REQUEST);
 		}
+		if (unlikely(ciphertextlen < textlen)) {
+			return GNUTLS_E_SHORT_MEMORY_BUFFER;
+		}
 		return handle->encrypt(handle->handle, text, textlen,
 				       ciphertext, ciphertextlen);
 	}
@@ -116,6 +119,9 @@ inline static int _gnutls_cipher_decrypt2(const cipher_hd_st *handle,
 	if (likely(handle != NULL && handle->handle != NULL)) {
 		if (handle->decrypt == NULL) {
 			return (GNUTLS_E_INVALID_REQUEST);
+		}
+		if (unlikely(textlen < ciphertextlen)) {
+			return GNUTLS_E_SHORT_MEMORY_BUFFER;
 		}
 		return handle->decrypt(handle->handle, ciphertext,
 				       ciphertextlen, text, textlen);

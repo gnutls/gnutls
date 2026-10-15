@@ -545,7 +545,9 @@ unsigned int _gnutls_pkcs7_unpad(const uint8_t *block, unsigned int block_size)
  * This function will decrypt the given data using the algorithm
  * specified by the context. If @flags is specified, padding for the
  * decrypted data will be removed accordingly and @ptext_len will be
- * updated.
+ * updated to the length of the unpadded data. With
+ * %GNUTLS_CIPHER_PADDING_PKCS7, @ctext_len must be a non-zero multiple
+ * of the block size.
  *
  * Returns: Zero or a negative error code on error.
  *
@@ -556,7 +558,20 @@ int gnutls_cipher_decrypt3(gnutls_cipher_hd_t handle, const void *ctext,
 			   unsigned flags)
 {
 	api_cipher_hd_st *h = handle;
+	const cipher_entry_st *e = h->ctx_enc.e;
+	size_t block_size = _gnutls_cipher_get_block_size(e);
 	int ret;
+
+	if (unlikely(ptext_len == NULL)) {
+		return gnutls_assert_val(GNUTLS_E_INVALID_REQUEST);
+	}
+
+	if (_gnutls_cipher_type(e) == CIPHER_BLOCK &&
+	    (flags & GNUTLS_CIPHER_PADDING_PKCS7)) {
+		if (ctext_len < block_size || ctext_len % block_size != 0) {
+			return gnutls_assert_val(GNUTLS_E_DECRYPTION_FAILED);
+		}
+	}
 
 	ret = gnutls_cipher_decrypt2(handle, ctext, ctext_len, ptext,
 				     *ptext_len);
@@ -564,17 +579,20 @@ int gnutls_cipher_decrypt3(gnutls_cipher_hd_t handle, const void *ctext,
 		return ret;
 	}
 
-	if (_gnutls_cipher_type(h->ctx_enc.e) == CIPHER_BLOCK &&
+	if (_gnutls_cipher_type(e) == CIPHER_BLOCK &&
 	    (flags & GNUTLS_CIPHER_PADDING_PKCS7)) {
 		uint8_t *p = ptext;
-		size_t block_size = _gnutls_cipher_get_block_size(h->ctx_enc.e);
-		uint8_t *block = &p[*ptext_len - block_size];
-		unsigned int padding = _gnutls_pkcs7_unpad(block, block_size);
+		uint8_t *block;
+		unsigned int padding;
 		volatile unsigned int mask;
+
+		assert(ctext_len <= *ptext_len);
+		block = &p[ctext_len - block_size];
+		padding = _gnutls_pkcs7_unpad(block, block_size);
 
 		mask = -(unsigned int)(padding == 0);
 		ret = GNUTLS_E_DECRYPTION_FAILED & mask;
-		*ptext_len -= padding;
+		*ptext_len = ctext_len - padding;
 	}
 
 	return ret;

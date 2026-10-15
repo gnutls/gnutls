@@ -152,6 +152,104 @@ static void test_cipher_invalid_partial(int algo)
 	gnutls_global_deinit();
 }
 
+/* Test whether gnutls_cipher_encrypt2() onto a short buffer is caught */
+static void test_cipher_invalid_short_encrypt(int algo)
+{
+	int ret;
+	gnutls_cipher_hd_t ch;
+	uint8_t key16[64];
+	uint8_t iv16[32];
+	uint8_t ptext[128];
+	uint8_t ctext[64];
+	gnutls_datum_t key, iv;
+
+	key.data = key16;
+	key.size = gnutls_cipher_get_key_size(algo);
+	assert(key.size <= sizeof(key16));
+
+	iv.data = iv16;
+	iv.size = gnutls_cipher_get_iv_size(algo);
+	assert(iv.size <= sizeof(iv16));
+
+	memset(iv.data, 0xff, iv.size);
+	memset(key.data, 0xfe, key.size);
+	memset(ptext, 0xfa, sizeof(ptext));
+
+	gnutls_global_set_log_function(tls_log_func);
+	if (debug)
+		gnutls_global_set_log_level(4711);
+
+	ret = global_init();
+	if (ret < 0)
+		fail("Cannot initialize library\n");
+
+	ret = gnutls_cipher_init(&ch, algo, &key, &iv);
+	if (ret < 0)
+		fail("gnutls_cipher_init failed\n");
+
+	ret = gnutls_cipher_encrypt2(ch, ptext, sizeof(ptext), ctext,
+				     sizeof(ctext));
+	if (ret >= 0)
+		fail("succeeded in encrypting data onto a short buffer\n");
+	if (ret != GNUTLS_E_SHORT_MEMORY_BUFFER)
+		fail("wrong kind of error on encrypting onto a short buffer, "
+		     "%s instead of GNUTLS_E_SHORT_MEMORY_BUFFER\n",
+		     gnutls_strerror_name(ret));
+
+	gnutls_cipher_deinit(ch);
+
+	gnutls_global_deinit();
+}
+
+/* Test whether gnutls_cipher_decrypt2() onto a short buffer is caught */
+static void test_cipher_invalid_short_decrypt(int algo)
+{
+	int ret;
+	gnutls_cipher_hd_t ch;
+	uint8_t key16[64];
+	uint8_t iv16[32];
+	uint8_t ctext[128];
+	uint8_t ptext[64];
+	gnutls_datum_t key, iv;
+
+	key.data = key16;
+	key.size = gnutls_cipher_get_key_size(algo);
+	assert(key.size <= sizeof(key16));
+
+	iv.data = iv16;
+	iv.size = gnutls_cipher_get_iv_size(algo);
+	assert(iv.size <= sizeof(iv16));
+
+	memset(iv.data, 0xff, iv.size);
+	memset(key.data, 0xfe, key.size);
+	memset(ctext, 0xfa, sizeof(ctext));
+
+	gnutls_global_set_log_function(tls_log_func);
+	if (debug)
+		gnutls_global_set_log_level(4711);
+
+	ret = global_init();
+	if (ret < 0)
+		fail("Cannot initialize library\n");
+
+	ret = gnutls_cipher_init(&ch, algo, &key, &iv);
+	if (ret < 0)
+		fail("gnutls_cipher_init failed\n");
+
+	ret = gnutls_cipher_decrypt2(ch, ctext, sizeof(ctext), ptext,
+				     sizeof(ptext));
+	if (ret >= 0)
+		fail("succeeded in decrypting data onto a short buffer\n");
+	if (ret != GNUTLS_E_SHORT_MEMORY_BUFFER)
+		fail("wrong kind of error on decrypting onto a short buffer, "
+		     "%s instead of GNUTLS_E_SHORT_MEMORY_BUFFER\n",
+		     gnutls_strerror_name(ret));
+
+	gnutls_cipher_deinit(ch);
+
+	gnutls_global_deinit();
+}
+
 /* Test AEAD encryption/decryption */
 static void test_aead_happy(int algo)
 {
@@ -403,6 +501,69 @@ static void test_aead_invalid_short_decrypt(int algo)
 	return;
 }
 
+/* Test whether an invalid call to gnutls_aead_cipher_encryptv() is caught */
+static void test_aead_invalid_short_encryptv(int algo)
+{
+	int ret;
+	gnutls_aead_cipher_hd_t ch;
+	uint8_t key16[64];
+	uint8_t iv16[32];
+	uint8_t auth[32];
+	uint8_t ptext[128];
+	uint8_t ctext[64];
+	size_t ctext_len;
+	giovec_t auth_iov, ptext_iov;
+	gnutls_datum_t key, iv;
+	size_t tag_len;
+
+	key.data = key16;
+	key.size = gnutls_cipher_get_key_size(algo);
+	assert(key.size <= sizeof(key16));
+
+	iv.data = iv16;
+	iv.size = gnutls_cipher_get_iv_size(algo);
+	assert(iv.size <= sizeof(iv16));
+
+	tag_len = gnutls_cipher_get_tag_size(algo);
+
+	memset(iv.data, 0xff, iv.size);
+	memset(key.data, 0xfe, key.size);
+	memset(ptext, 0xfa, sizeof(ptext));
+	memset(auth, 0xfb, sizeof(auth));
+
+	auth_iov.iov_base = auth;
+	auth_iov.iov_len = sizeof(auth);
+	ptext_iov.iov_base = ptext;
+	ptext_iov.iov_len = sizeof(ptext);
+
+	gnutls_global_set_log_function(tls_log_func);
+	if (debug)
+		gnutls_global_set_log_level(4711);
+
+	ret = global_init();
+	if (ret < 0)
+		fail("Cannot initialize library\n");
+
+	ret = gnutls_aead_cipher_init(&ch, algo, &key);
+	if (ret < 0)
+		fail("gnutls_aead_cipher_init failed\n");
+
+	ctext_len = sizeof(ctext);
+	ret = gnutls_aead_cipher_encryptv(ch, iv.data, iv.size, &auth_iov, 1,
+					  tag_len, &ptext_iov, 1, ctext,
+					  &ctext_len);
+	if (ret >= 0)
+		fail("succeeded in encrypting data onto a short buffer\n");
+	if (ret != GNUTLS_E_SHORT_MEMORY_BUFFER)
+		fail("wrong kind of error on encrypting onto a short buffer, "
+		     "%s instead of GNUTLS_E_SHORT_MEMORY_BUFFER\n",
+		     gnutls_strerror_name(ret));
+
+	gnutls_aead_cipher_deinit(ch);
+
+	gnutls_global_deinit();
+}
+
 #ifdef TEST_AES_GCM_ENCRYPT_PLAINTEXT_SIZE
 /* Test whether an invalid call to gnutls_cipher_encrypt() with too
  * long message is caught */
@@ -517,6 +678,12 @@ static void start(const char *name, int algo, unsigned aead)
 	success("trying %s: test_cipher_happy\n", name);
 	fork_subtest(test_cipher_happy, algo);
 
+	success("trying %s: test_cipher_invalid_short_encrypt\n", name);
+	fork_subtest(test_cipher_invalid_short_encrypt, algo);
+
+	success("trying %s: test_cipher_invalid_short_decrypt\n", name);
+	fork_subtest(test_cipher_invalid_short_decrypt, algo);
+
 	if (!aead) {
 		success("trying %s: test_cipher_invalid_partial\n", name);
 		fork_subtest(test_cipher_invalid_partial, algo);
@@ -534,6 +701,9 @@ static void start(const char *name, int algo, unsigned aead)
 
 		success("trying %s: test_aead_invalid_short_decrypt\n", name);
 		fork_subtest(test_aead_invalid_short_decrypt, algo);
+
+		success("trying %s: test_aead_invalid_short_encryptv\n", name);
+		fork_subtest(test_aead_invalid_short_encryptv, algo);
 
 #if TEST_AES_GCM_ENCRYPT_PLAINTEXT_SIZE
 		success("trying %s: test_aead_invalid_too_long_encrypt\n",
