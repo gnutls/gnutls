@@ -123,6 +123,105 @@ const char key_newlines_tail[] =
 	"F3bDyqlxSOm7uxF/K3YzI44v8/D8GGnLBTpN+ANBdiY=\n";
 /* "-----END RSA PRIVATE KEY-----\n"; intentionally omitted */
 
+/* PEM keys which end inside their header */
+static const char *const truncated_openssl_headers[] = {
+	"-----BEGIN RSA PRIVATE KEY-----\n"
+	"Proc-Type: 4,ENCRYPTED\n"
+	"DEK-Info: AES-128-CBC,",
+	"-----BEGIN RSA PRIVATE KEY-----\n"
+	"Proc-Type: 4,ENCRYPTED\n"
+	"DEK-Info: AES-128-CBC,2A57FF97B701B3F7",
+	"-----BEGIN RSA PRIVATE KEY-----\n"
+	"Proc-Type: 4,ENCRYPTED\n"
+	"DEK-Info: AES-128-CBC,2A57FF97B701B3F760145D7446929481",
+	"-----BEGIN RSA PRIVATE KEY-----\n"
+	"Proc-Type: 4,ENCRYPTED\n"
+	"DEK-Info: AES-128-CBC,2A57FF97B701B3F760145D7446929481\n\n",
+	"-----BEGIN RSA PRIVATE KEY-----\n"
+	"Proc-Type: 4,ENCRYPTED\n"
+	"DEK-Info: DES-",
+};
+
+static const char *const truncated_labels[] = {
+	"PRIVATE KEY-----\n-----BEGIN RSA PRI",
+	"PRIVATE KEY-----\n-----BEGIN EC PRIVATE",
+	"PRIVATE KEY-----\n-----BEGIN DSA P",
+	"PRIVATE KEY-----\n-----BEGIN ML-DSA PRIV",
+	"PRIVATE KEY-----\n-----BEGIN PRIVA",
+};
+
+/* Copies @str into a buffer of exactly its length, so that any read past
+ * the end of the input is caught by memory checkers. */
+static gnutls_datum_t exact_datum(const char *str)
+{
+	gnutls_datum_t d;
+
+	d.size = strlen(str);
+	d.data = gnutls_malloc(d.size);
+	if (d.data == NULL)
+		fail("gnutls_malloc\n");
+	memcpy(d.data, str, d.size);
+	return d;
+}
+
+static void check_truncated_headers(void)
+{
+	gnutls_x509_privkey_t pkey;
+	gnutls_datum_t key;
+	unsigned i;
+	int ret;
+
+	for (i = 0; i < sizeof(truncated_openssl_headers) /
+				sizeof(truncated_openssl_headers[0]);
+	     i++) {
+		key = exact_datum(truncated_openssl_headers[i]);
+		ret = gnutls_x509_privkey_init(&pkey);
+		if (ret < 0)
+			fail("gnutls_x509_privkey_init: %d\n", ret);
+		ret = gnutls_x509_privkey_import_openssl(pkey, &key, "a123456");
+		if (ret >= 0)
+			fail("gnutls_x509_privkey_import_openssl (truncated header %u): succeeded\n",
+			     i);
+		gnutls_x509_privkey_deinit(pkey);
+
+		ret = gnutls_x509_privkey_init(&pkey);
+		if (ret < 0)
+			fail("gnutls_x509_privkey_init: %d\n", ret);
+		ret = gnutls_x509_privkey_import2(
+			pkey, &key, GNUTLS_X509_FMT_PEM, "a123456", 0);
+		if (ret >= 0)
+			fail("gnutls_x509_privkey_import2 (truncated header %u): succeeded\n",
+			     i);
+		gnutls_x509_privkey_deinit(pkey);
+		gnutls_free(key.data);
+	}
+
+	for (i = 0; i < sizeof(truncated_labels) / sizeof(truncated_labels[0]);
+	     i++) {
+		key = exact_datum(truncated_labels[i]);
+		ret = gnutls_x509_privkey_init(&pkey);
+		if (ret < 0)
+			fail("gnutls_x509_privkey_init: %d\n", ret);
+		ret = gnutls_x509_privkey_import(pkey, &key,
+						 GNUTLS_X509_FMT_PEM);
+		if (ret >= 0)
+			fail("gnutls_x509_privkey_import (truncated label %u): succeeded\n",
+			     i);
+		gnutls_x509_privkey_deinit(pkey);
+
+		ret = gnutls_x509_privkey_init(&pkey);
+		if (ret < 0)
+			fail("gnutls_x509_privkey_init: %d\n", ret);
+		ret = gnutls_x509_privkey_import2(pkey, &key,
+						  GNUTLS_X509_FMT_PEM, NULL, 0);
+		if (ret >= 0)
+			fail("gnutls_x509_privkey_import2 (truncated label %u): succeeded\n",
+			     i);
+		gnutls_x509_privkey_deinit(pkey);
+		gnutls_free(key.data);
+	}
+}
+
 static int good_pwd_cb(void *userdata, int attempt, const char *token_url,
 		       const char *token_label, unsigned int flags, char *pin,
 		       size_t pin_max)
@@ -317,6 +416,8 @@ void doit(void)
 	}
 	gnutls_free(key.data);
 	gnutls_x509_privkey_deinit(pkey);
+
+	check_truncated_headers();
 
 	gnutls_global_deinit();
 }

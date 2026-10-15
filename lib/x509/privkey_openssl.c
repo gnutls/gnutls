@@ -177,14 +177,15 @@ int gnutls_x509_privkey_import_openssl(gnutls_x509_privkey_t key,
 		    !strncmp(pem_header, pem_ciphers[i].name, l) &&
 		    pem_header[l] == ',') {
 			pem_header += l + 1;
+			pem_header_size -= l + 1;
 			cipher = pem_ciphers[i].cipher;
 			break;
 		}
 	}
 
 	if (cipher == GNUTLS_CIPHER_UNKNOWN) {
-		_gnutls_debug_log("Unsupported PEM encryption type: %.10s\n",
-				  pem_header);
+		_gnutls_debug_log("Unsupported PEM encryption type: %.*s\n",
+				  (int)MIN(pem_header_size, 10), pem_header);
 		gnutls_assert();
 		return GNUTLS_E_INVALID_REQUEST;
 	}
@@ -199,6 +200,12 @@ int gnutls_x509_privkey_import_openssl(gnutls_x509_privkey_t key,
 	hex_data.size = salt.size * 2;
 	salt_size = salt.size;
 
+	if (pem_header_size <= hex_data.size) {
+		gnutls_assert();
+		ret = GNUTLS_E_INVALID_REQUEST;
+		goto out_salt;
+	}
+
 	ret = gnutls_hex_decode(&hex_data, salt.data, &salt_size);
 	if (ret < 0) {
 		gnutls_assert();
@@ -210,16 +217,18 @@ int gnutls_x509_privkey_import_openssl(gnutls_x509_privkey_t key,
 	}
 
 	pem_header += hex_data.size;
+	pem_header_size -= hex_data.size;
 	if (*pem_header != '\r' && *pem_header != '\n') {
 		gnutls_assert();
 		ret = GNUTLS_E_INVALID_REQUEST;
 		goto out_salt;
 	}
-	while (*pem_header == '\n' || *pem_header == '\r')
+	while (pem_header_size > 0 &&
+	       (*pem_header == '\n' || *pem_header == '\r')) {
 		pem_header++;
+		pem_header_size--;
+	}
 
-	pem_header_size =
-		data->size - (ptrdiff_t)(pem_header - pem_header_start);
 	ret = _gnutls_base64_decode((const void *)pem_header, pem_header_size,
 				    &b64_data);
 	if (ret < 0) {
