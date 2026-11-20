@@ -89,6 +89,8 @@ in
     cp ${src}/doc/scripts/gdoc ${src}/doc/scripts/*.pl doc/scripts/
     cp ${src}/cligen/*.py cligen/
 
+    chmod -R u+w .  # change permissions of files tooling copied from /nix/store
+
     make -j$(nproc) dist
     cp gnutls-${version}.tar.xz $out
   ''
