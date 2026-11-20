@@ -952,8 +952,6 @@ static int _wrap_nettle_pk_encaps(gnutls_pk_algorithm_t algo,
 	switch (algo) {
 	case GNUTLS_PK_MLKEM768:
 	case GNUTLS_PK_MLKEM1024:
-		/* unapproved until we implement a CAST per IG 10.3.A(14). */
-		not_approved = true;
 		break;
 	default:
 		return gnutls_assert_val(GNUTLS_E_UNKNOWN_ALGORITHM);
@@ -990,8 +988,6 @@ static int _wrap_nettle_pk_decaps(gnutls_pk_algorithm_t algo,
 	switch (algo) {
 	case GNUTLS_PK_MLKEM768:
 	case GNUTLS_PK_MLKEM1024:
-		/* unapproved until we implement a CAST per IG 10.3.A(14). */
-		not_approved = true;
 		break;
 	default:
 		return gnutls_assert_val(GNUTLS_E_UNKNOWN_ALGORITHM);
@@ -2427,7 +2423,6 @@ static int _wrap_nettle_pk_sign(gnutls_pk_algorithm_t algo,
 	case GNUTLS_PK_MLDSA44:
 	case GNUTLS_PK_MLDSA65:
 	case GNUTLS_PK_MLDSA87:
-		not_approved = true;
 		ret = ml_dsa_sign(algo, signature, vdata, &pk_params->raw_priv);
 		if (ret < 0)
 			goto cleanup;
@@ -2856,7 +2851,6 @@ static int _wrap_nettle_pk_verify(gnutls_pk_algorithm_t algo,
 	case GNUTLS_PK_MLDSA44:
 	case GNUTLS_PK_MLDSA65:
 	case GNUTLS_PK_MLDSA87:
-		not_approved = true;
 		ret = ml_dsa_verify(algo, signature, vdata,
 				    &pk_params->raw_pub);
 		if (ret < 0)
@@ -3805,12 +3799,49 @@ static int pct_test(gnutls_pk_algorithm_t algo,
 	case GNUTLS_PK_ECDH_X448:
 		break;
 	case GNUTLS_PK_MLKEM768:
-	case GNUTLS_PK_MLKEM1024:
+	case GNUTLS_PK_MLKEM1024: {
+		gnutls_datum_t pct_ct = { NULL, 0 };
+		gnutls_datum_t pct_ss_enc = { NULL, 0 };
+		gnutls_datum_t pct_ss_dec = { NULL, 0 };
+
 		if (!ml_kem_exists(algo)) {
 			ret = gnutls_assert_val(GNUTLS_E_UNKNOWN_PK_ALGORITHM);
 			goto cleanup;
 		}
+
+		ret = ml_kem_encaps(algo, &pct_ct, &pct_ss_enc,
+				    &params->raw_pub);
+		if (ret < 0) {
+			ret = gnutls_assert_val(GNUTLS_E_PK_GENERATION_ERROR);
+			_gnutls_free_key_datum(&pct_ss_enc);
+			gnutls_free(pct_ct.data);
+			goto cleanup;
+		}
+
+		ret = ml_kem_decaps(algo, &pct_ss_dec, &pct_ct,
+				    &params->raw_priv);
+		if (ret < 0) {
+			ret = gnutls_assert_val(GNUTLS_E_PK_GENERATION_ERROR);
+			_gnutls_free_key_datum(&pct_ss_enc);
+			_gnutls_free_key_datum(&pct_ss_dec);
+			gnutls_free(pct_ct.data);
+			goto cleanup;
+		}
+
+		if (pct_ss_enc.size != pct_ss_dec.size ||
+		    !memeq(pct_ss_enc.data, pct_ss_dec.data, pct_ss_enc.size)) {
+			ret = gnutls_assert_val(GNUTLS_E_PK_GENERATION_ERROR);
+			_gnutls_free_key_datum(&pct_ss_enc);
+			_gnutls_free_key_datum(&pct_ss_dec);
+			gnutls_free(pct_ct.data);
+			goto cleanup;
+		}
+
+		_gnutls_free_key_datum(&pct_ss_enc);
+		_gnutls_free_key_datum(&pct_ss_dec);
+		gnutls_free(pct_ct.data);
 		break;
+	}
 	default:
 		ret = gnutls_assert_val(GNUTLS_E_UNKNOWN_PK_ALGORITHM);
 		goto cleanup;
@@ -4545,8 +4576,6 @@ wrap_nettle_pk_generate_keys(gnutls_pk_algorithm_t algo,
 	}
 	case GNUTLS_PK_MLKEM768:
 	case GNUTLS_PK_MLKEM1024:
-		/* unapproved until we implement CAST/PCT per IG 10.3.A(14). */
-		not_approved = true;
 		ret = ml_kem_generate_keypair(algo, &params->raw_priv,
 					      &params->raw_pub);
 		if (ret < 0)
@@ -4557,8 +4586,6 @@ wrap_nettle_pk_generate_keys(gnutls_pk_algorithm_t algo,
 	case GNUTLS_PK_MLDSA87:
 		if (params->pkflags & GNUTLS_PK_FLAG_PROVABLE)
 			return gnutls_assert_val(GNUTLS_E_INVALID_REQUEST);
-
-		not_approved = true;
 
 		if (!(params->pkflags & GNUTLS_PK_FLAG_EXPAND_KEYS_FROM_SEED)) {
 			_gnutls_free_key_datum(&params->raw_seed);

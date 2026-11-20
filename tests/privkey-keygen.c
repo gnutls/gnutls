@@ -113,6 +113,11 @@ static bool is_approved_pk_algo(gnutls_pk_algorithm_t algo)
 	case GNUTLS_PK_EC:
 	case GNUTLS_PK_EDDSA_ED25519:
 	case GNUTLS_PK_EDDSA_ED448:
+	case GNUTLS_PK_MLKEM768:
+	case GNUTLS_PK_MLKEM1024:
+	case GNUTLS_PK_MLDSA44:
+	case GNUTLS_PK_MLDSA65:
+	case GNUTLS_PK_MLDSA87:
 		return true;
 	default:
 		return false;
