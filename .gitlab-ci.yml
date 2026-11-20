@@ -927,6 +927,19 @@ release-tarball/test-revdeps:
     - rm release-tarball-b.closure release-tarball-b.tar.xz
     - nix build "path:$CI_PROJECT_DIR?dir=devel/nix#nixpkgs-like" "path:$CI_PROJECT_DIR?dir=devel/nix#revdeps"
 
+release-tarball/test-autoreconf:
+  extends: .fedora
+  stage: test
+  when: manual
+  needs:
+    - release-tarball/build-a
+  script:
+    - version=$(grep -m1 -F 'AC_INIT([GnuTLS],' configure.ac | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+    - tar xJf release-tarball-a.tar.xz
+    - cd "gnutls-$version"
+    - test -z "$(find . -type f ! -perm -u+w)"  # should not ship ro files #2029
+    - autoreconf -fiv
+
 release-tarball/archive:
   extends: .release-tarball
   stage: archive
