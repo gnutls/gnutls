@@ -55,6 +55,7 @@
 #include <xsize.h>
 #include "locks.h"
 #include "system/ktls.h"
+#include <errno.h>
 #include <intprops.h>
 
 struct tls_record_st {

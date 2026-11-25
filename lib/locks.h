@@ -27,6 +27,7 @@
 #include "gnutls_int.h"
 #include "system.h"
 #include "glthread/lock.h"
+#include "glthread/once.h"
 
 extern mutex_init_func gnutls_mutex_init;
 extern mutex_deinit_func gnutls_mutex_deinit;
