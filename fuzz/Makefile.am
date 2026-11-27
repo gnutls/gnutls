@@ -32,6 +32,7 @@ FUZZERS = \
  gnutls_x509_crq_parser_fuzzer$(EXEEXT) \
  gnutls_x509_parser_fuzzer$(EXEEXT) \
  gnutls_ext_raw_parse_fuzzer$(EXEEXT) \
+ gnutls_dtls_handshake_fuzzer$(EXEEXT) \
  gnutls_handshake_client_fuzzer$(EXEEXT) \
  gnutls_handshake_server_fuzzer$(EXEEXT)
 
@@ -71,6 +72,7 @@ gnutls_x509_crl_parser_fuzzer_SOURCES = gnutls_x509_crq_parser_fuzzer.c $(COMMON
 gnutls_x509_crq_parser_fuzzer_SOURCES = gnutls_x509_crq_parser_fuzzer.c $(COMMON_SOURCES)
 gnutls_x509_parser_fuzzer_SOURCES = gnutls_x509_parser_fuzzer.c $(COMMON_SOURCES)
 gnutls_ext_raw_parse_fuzzer_SOURCES = gnutls_ext_raw_parse_fuzzer.c $(COMMON_SOURCES)
+gnutls_dtls_handshake_fuzzer_SOURCES = gnutls_dtls_handshake_fuzzer.c $(COMMON_SOURCES)
 
 gnutls_set_trust_file_fuzzer_LDADD = $(LDADD) $(LIBDL)
 
