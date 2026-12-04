@@ -2115,6 +2115,7 @@ static int _wrap_nettle_pk_sign(gnutls_pk_algorithm_t algo,
 		mpz_t q;
 		/* 521-bit elliptic curve generator at maximum */
 		uint8_t buf[(521 + 7) / 8];
+		mp_limb_t h[DSA_COMPUTE_K_ITCH];
 		gnutls_datum_t k = { NULL, 0 };
 		void *random_ctx;
 		nettle_random_func *random_func;
@@ -2168,8 +2169,6 @@ static int _wrap_nettle_pk_sign(gnutls_pk_algorithm_t algo,
 
 		if (_gnutls_get_lib_state() == LIB_STATE_SELFTEST ||
 		    (sign_params->flags & GNUTLS_PK_FLAG_REPRODUCIBLE)) {
-			mp_limb_t h[DSA_COMPUTE_K_ITCH];
-
 			ret = _gnutls_ecc_curve_to_dsa_q(q, curve_id);
 			if (ret < 0)
 				goto ecdsa_cleanup;
@@ -2206,6 +2205,8 @@ static int _wrap_nettle_pk_sign(gnutls_pk_algorithm_t algo,
 		ret = _gnutls_encode_ber_rs(signature, &sig.r, &sig.s);
 
 	ecdsa_cleanup:
+		zeroize_key(h, sizeof(h));
+		zeroize_key(buf, sizeof(buf));
 		dsa_signature_clear(&sig);
 		ecc_scalar_zclear(&priv);
 		mpz_clear(q);
@@ -2223,6 +2224,7 @@ static int _wrap_nettle_pk_sign(gnutls_pk_algorithm_t algo,
 		struct dsa_signature sig;
 		/* 512-bit DSA subgroup at maximum */
 		uint8_t buf[(512 + 7) / 8];
+		mp_limb_t h[DSA_COMPUTE_K_ITCH];
 		gnutls_datum_t k = { NULL, 0 };
 		void *random_ctx;
 		nettle_random_func *random_func;
@@ -2256,8 +2258,6 @@ static int _wrap_nettle_pk_sign(gnutls_pk_algorithm_t algo,
 
 		if (_gnutls_get_lib_state() == LIB_STATE_SELFTEST ||
 		    (sign_params->flags & GNUTLS_PK_FLAG_REPRODUCIBLE)) {
-			mp_limb_t h[DSA_COMPUTE_K_ITCH];
-
 			k.data = buf;
 			k.size = (mpz_sizeinbase(pub.q, 2) + 7) / 8;
 			if (k.size > sizeof(buf)) {
@@ -2295,6 +2295,8 @@ static int _wrap_nettle_pk_sign(gnutls_pk_algorithm_t algo,
 		ret = _gnutls_encode_ber_rs(signature, &sig.r, &sig.s);
 
 	dsa_fail:
+		zeroize_key(h, sizeof(h));
+		zeroize_key(buf, sizeof(buf));
 		dsa_signature_clear(&sig);
 
 		if (ret < 0) {
