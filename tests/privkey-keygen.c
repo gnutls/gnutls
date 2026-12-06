@@ -131,6 +131,38 @@ static bool is_supported_pk_algo(gnutls_pk_algorithm_t algo)
 	return false;
 }
 
+static void test_mlkem_keygen(gnutls_pk_algorithm_t algo)
+{
+	gnutls_privkey_t priv = NULL;
+	int ret;
+
+	ret = gnutls_privkey_init(&priv);
+	if (ret < 0)
+		fail("gnutls_privkey_init (%s): %s\n",
+		     gnutls_pk_algorithm_get_name(algo), gnutls_strerror(ret));
+
+	ret = gnutls_privkey_generate2(priv, algo, 0, 0, NULL, 0);
+	if (ret == GNUTLS_E_INVALID_REQUEST)
+		fail("%s rejected as GNUTLS_E_INVALID_REQUEST\n",
+		     gnutls_pk_algorithm_get_name(algo));
+
+	if (ret == 0) {
+		if (gnutls_privkey_get_pk_algorithm(priv, NULL) != algo)
+			fail("generated key algorithm mismatch for %s\n",
+			     gnutls_pk_algorithm_get_name(algo));
+		success("Generated key with %s\n",
+			gnutls_pk_algorithm_get_name(algo));
+	} else if (ret != GNUTLS_E_UNKNOWN_ALGORITHM &&
+		   ret != GNUTLS_E_UNKNOWN_PK_ALGORITHM &&
+		   ret != GNUTLS_E_UNIMPLEMENTED_FEATURE) {
+		fail("unexpected error generating %s key: %s (%d)\n",
+		     gnutls_pk_algorithm_get_name(algo), gnutls_strerror(ret),
+		     ret);
+	}
+
+	gnutls_privkey_deinit(priv);
+}
+
 void doit(void)
 {
 	gnutls_x509_privkey_t pkey, dst;
@@ -266,6 +298,9 @@ void doit(void)
 							    sec_param[i]));
 		}
 	}
+
+	test_mlkem_keygen(GNUTLS_PK_MLKEM768);
+	test_mlkem_keygen(GNUTLS_PK_MLKEM1024);
 
 	gnutls_fips140_context_deinit(fips_context);
 	gnutls_global_deinit();

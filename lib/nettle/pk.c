@@ -789,6 +789,7 @@ static int ml_kem_encaps(gnutls_pk_algorithm_t algo, gnutls_datum_t *ciphertext,
 cleanup:
 	_gnutls_free_datum(&tmp_ciphertext);
 	_gnutls_free_key_datum(&tmp_shared_secret);
+	zeroize_key(&ss, sizeof(ss));
 	zeroize_key(&pk, sizeof(pk));
 	return ret;
 }
@@ -3248,6 +3249,7 @@ static int wrap_nettle_pk_generate_params(gnutls_pk_algorithm_t algo,
 	case GNUTLS_PK_GOST_12_512:
 #endif
 	case GNUTLS_PK_MLKEM768:
+	case GNUTLS_PK_MLKEM1024:
 	case GNUTLS_PK_MLDSA44:
 	case GNUTLS_PK_MLDSA65:
 	case GNUTLS_PK_MLDSA87:
