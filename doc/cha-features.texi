@@ -23,3 +23,8 @@ The following table shows how to enable kTLS support on Linux and FreeBSD system
 
 To enable ktls in GnuTLS @ref{Enabling kTLS}.
 
+When kTLS is enabled, the kernel does not keep TLS record boundaries:
+a packet returned by @funcref{gnutls_record_recv_packet} holds the data of
+one or more records, or of a part of one. The record sequence number is
+unavailable and is returned as zero by @funcref{gnutls_packet_get}.
+

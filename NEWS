@@ -5,6 +5,17 @@ Copyright (C) 2000-2016 Free Software Foundation, Inc.
 Copyright (C) 2013-2019 Nikos Mavrogiannopoulos
 See the end for copying conditions.
 
+* Version 3.8.15 (unreleased)
+
+** libgnutls: Receive packets from kTLS sessions
+   gnutls_record_recv_packet() passed data the kernel had already decrypted
+   to the userspace record parser when kTLS was enabled for receiving.
+   It now takes the data from the kernel; as the kernel does not keep
+   record boundaries, a packet holds the data of one or more records,
+   or of a part of one, and its sequence number is reported as zero.
+   The receive timeout set with gnutls_record_set_timeout() applies.
+   Contributed by Pavel Lavrukhin (!2172).
+
 * Version 3.8.14 (released 2026-11-18)
 
 ** libgnutls: Fix crash on certificate list memory allocation failure
