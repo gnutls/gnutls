@@ -36,6 +36,7 @@
 #include "state.h"
 #include "datum.h"
 #include "mbuffers.h"
+#include <errno.h>
 
 /* This file contains important thing for the TLS handshake procedure.
  */
