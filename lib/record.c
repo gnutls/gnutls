@@ -1834,6 +1834,44 @@ size_t gnutls_record_discard_queued(gnutls_session_t session)
 	return ret;
 }
 
+static ssize_t recv_packet_ktls(gnutls_session_t session,
+				gnutls_packet_t *packet)
+{
+	mbuffer_st *bufel;
+	ssize_t ret;
+
+	*packet = NULL;
+
+	bufel = _mbuffer_alloc(max_decrypted_size(session));
+	if (bufel == NULL)
+		return gnutls_assert_val(GNUTLS_E_MEMORY_ERROR);
+
+	ret = _gnutls_ktls_recv(session, bufel->msg.data, bufel->maximum_size);
+	/* With a positive record timeout on a blocking session, GNUTLS_E_AGAIN
+	 * can happen at most once before waiting for readability; a second
+	 * GNUTLS_E_AGAIN is returned directly to the caller.
+	 */
+	if (ret == GNUTLS_E_AGAIN && session->internals.record_timeout_ms > 0 &&
+	    !(session->internals.flags & GNUTLS_NONBLOCK)) {
+		ret = _gnutls_io_check_recv(
+			session, session->internals.record_timeout_ms);
+		if (ret < 0)
+			goto cleanup;
+		ret = _gnutls_ktls_recv(session, bufel->msg.data,
+					bufel->maximum_size);
+	}
+	if (ret <= 0)
+		goto cleanup;
+
+	bufel->msg.size = ret;
+	bufel->type = GNUTLS_APPLICATION_DATA;
+	*packet = _gnutls_take_pointer(&bufel);
+
+cleanup:
+	_mbuffer_xfree(&bufel);
+	return ret;
+}
+
 /**
  * gnutls_record_recv_packet:
  * @session: is a #gnutls_session_t type.
@@ -1847,6 +1885,10 @@ size_t gnutls_record_discard_queued(gnutls_session_t session)
  * The received packet is accessed using gnutls_packet_get() and
  * must be deinitialized using gnutls_packet_deinit(). The returned
  * packet will be %NULL if the return value is zero (EOF).
+ *
+ * When kTLS is enabled, the kernel does not keep record boundaries: the
+ * packet holds the data of one or more TLS records, or of a part of one,
+ * and its record sequence number is returned as zero.
  *
  * Returns: The number of bytes received and zero on EOF (for stream
  * connections).  A negative error code is returned in case of an error.
@@ -1869,6 +1911,9 @@ ssize_t gnutls_record_recv_packet(gnutls_session_t session,
 	ret = get_packet_from_buffers(session, GNUTLS_APPLICATION_DATA, packet);
 	if (ret != 0)
 		return ret;
+
+	if (IS_KTLS_ENABLED(session, GNUTLS_KTLS_RECV))
+		return recv_packet_ktls(session, packet);
 
 	ret = _gnutls_recv_in_buffers(session, GNUTLS_APPLICATION_DATA, -1,
 				      session->internals.record_timeout_ms);

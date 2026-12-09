@@ -111,30 +111,84 @@ static void client(int fd, const char *prio)
 	if (debug)
 		success("client: messages received\n");
 
-	/* server send message via gnutls_record_sendfile */
-	memset(buffer, 0, sizeof(buffer));
-	do {
-		ret = gnutls_record_recv(session, buffer, sizeof(buffer));
-	} while (ret == GNUTLS_E_AGAIN || ret == GNUTLS_E_INTERRUPTED);
+	/* The server waits for the client now, so nothing is in flight:
+	 * a packet receive with a timeout has to time out. */
+	{
+		gnutls_packet_t packet = NULL;
 
-	if (ret == 0) {
-		if (debug)
-			success("client: Peer has closed the TLS connection\n");
-		goto end;
-	} else if (ret < 0) {
-		fail("client: Error: %s\n", gnutls_strerror(ret));
-		goto end;
+		gnutls_record_set_timeout(session, 100);
+		ret = gnutls_record_recv_packet(session, &packet);
+		gnutls_record_set_timeout(session, 0);
+		if (ret != GNUTLS_E_TIMEDOUT || packet != NULL) {
+			fail("client: Expected GNUTLS_E_TIMEDOUT, got %d\n",
+			     ret);
+		}
 	}
 
-	if (strncmp(buffer, MSG, ret)) {
-		fail("client: Message doesn't match\n");
-		goto end;
+	do {
+		ret = gnutls_record_send(session, "x", 1);
+	} while (ret == GNUTLS_E_AGAIN || ret == GNUTLS_E_INTERRUPTED);
+	if (ret != 1) {
+		fail("client: Could not synchronize with server: %s\n",
+		     gnutls_strerror(ret));
+	}
+
+	/* server send message via gnutls_record_sendfile */
+	{
+		gnutls_packet_t packet;
+		gnutls_datum_t data;
+
+		do {
+			ret = gnutls_record_recv_packet(session, &packet);
+		} while (ret == GNUTLS_E_AGAIN || ret == GNUTLS_E_INTERRUPTED);
+
+		if (ret <= 0) {
+			fail("client: Error receiving packet: %s\n",
+			     gnutls_strerror(ret));
+		}
+
+		gnutls_packet_get(packet, &data, NULL);
+		if (data.size != (unsigned int)ret ||
+		    (size_t)ret != strlen(MSG) ||
+		    memcmp(data.data, MSG, data.size) != 0) {
+			fail("client: Packet doesn't match\n");
+		}
+		gnutls_packet_deinit(packet);
 	}
 
 	if (debug)
 		success("client: messages received\n");
 
-	ret = gnutls_bye(session, GNUTLS_SHUT_RDWR);
+	if (set_nonblocking(fd) != 0) {
+		fail("client: Could not set non-blocking mode\n");
+	}
+	{
+		gnutls_packet_t packet = NULL;
+		ret = gnutls_record_recv_packet(session, &packet);
+		if (ret != GNUTLS_E_AGAIN || packet != NULL) {
+			fail("client: Expected GNUTLS_E_AGAIN, got %d\n", ret);
+		}
+	}
+
+	do {
+		ret = gnutls_record_send(session, "y", 1);
+	} while (ret == GNUTLS_E_AGAIN || ret == GNUTLS_E_INTERRUPTED);
+	if (ret != 1) {
+		fail("client: Could not synchronize with server: %s\n",
+		     gnutls_strerror(ret));
+	}
+
+	{
+		gnutls_packet_t packet = NULL;
+		do {
+			ret = gnutls_record_recv_packet(session, &packet);
+		} while (ret == GNUTLS_E_AGAIN || ret == GNUTLS_E_INTERRUPTED);
+		if (ret != 0 || packet != NULL) {
+			fail("client: Expected EOF, got %d\n", ret);
+		}
+	}
+
+	ret = gnutls_bye(session, GNUTLS_SHUT_WR);
 	if (ret < 0) {
 		fail("client: error in closing session: %s\n",
 		     gnutls_strerror(ret));
@@ -218,6 +272,18 @@ static void server(int fd, const char *prio)
 		goto end;
 	}
 
+	{
+		char sync;
+
+		do {
+			ret = gnutls_record_recv(session, &sync, 1);
+		} while (ret == GNUTLS_E_AGAIN || ret == GNUTLS_E_INTERRUPTED);
+		if (ret != 1) {
+			fail("server: Could not synchronize with client: %s\n",
+			     gnutls_strerror(ret));
+		}
+	}
+
 	/* send file
 	 */
 	FILE *fp = tmpfile();
@@ -250,7 +316,19 @@ static void server(int fd, const char *prio)
 		goto end;
 	}
 
-	ret = gnutls_bye(session, GNUTLS_SHUT_RDWR);
+	{
+		char sync;
+
+		do {
+			ret = gnutls_record_recv(session, &sync, 1);
+		} while (ret == GNUTLS_E_AGAIN || ret == GNUTLS_E_INTERRUPTED);
+		if (ret != 1) {
+			fail("server: Could not synchronize with client: %s\n",
+			     gnutls_strerror(ret));
+		}
+	}
+
+	ret = gnutls_bye(session, GNUTLS_SHUT_WR);
 	if (ret < 0)
 		fail("server: error in closing session: %s\n",
 		     gnutls_strerror(ret));
