@@ -225,7 +225,7 @@ retry:
 		progress(progress_ctx, 'x');
 
 	if (cert->pgen_counter >= (4 * p_bits + old_counter))
-		return 0;
+		goto fail;
 
 	mpz_add_ui(t, t, 1);
 	goto retry;
