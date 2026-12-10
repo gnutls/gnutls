@@ -742,7 +742,7 @@ int gnutls_certificate_set_x509_key(gnutls_certificate_credentials_t res,
 	ret = gnutls_privkey_import_x509(pkey, key, GNUTLS_PRIVKEY_IMPORT_COPY);
 	if (ret < 0) {
 		gnutls_assert();
-		return ret;
+		goto cleanup;
 	}
 
 	/* load certificates */
@@ -750,7 +750,8 @@ int gnutls_certificate_set_x509_key(gnutls_certificate_credentials_t res,
 				      sizeof(gnutls_pcert_st));
 	if (pcerts == NULL) {
 		gnutls_assert();
-		return GNUTLS_E_MEMORY_ERROR;
+		ret = GNUTLS_E_MEMORY_ERROR;
+		goto cleanup;
 	}
 
 	ret = _gnutls_get_x509_name(cert_list[0], &names);
@@ -792,6 +793,7 @@ cleanup:
 		gnutls_pcert_deinit(&pcerts[npcerts]);
 	gnutls_free(pcerts);
 	_gnutls_str_array_clear(&names);
+	gnutls_privkey_deinit(pkey);
 	return ret;
 }
 
