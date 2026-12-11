@@ -1118,6 +1118,7 @@ void dh_info(FILE *infile, FILE *outfile, common_info_st *ci)
 		}
 	}
 
+	free(params.data);
 	gnutls_free(p.data);
 	gnutls_free(g.data);
 	gnutls_dh_params_deinit(dh_params);
