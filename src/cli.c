@@ -2247,7 +2247,6 @@ static int getissuer_callback(const gnutls_x509_trust_list_t tlist,
 	unsigned i;
 	unsigned int headers_size = 0, port;
 	socket_st hd;
-	gnutls_x509_crt_t issuer;
 	gnutls_datum_t data = { NULL, 0 };
 	static char buffer[MAX_BUF + 1];
 
@@ -2323,12 +2322,6 @@ static int getissuer_callback(const gnutls_x509_trust_list_t tlist,
 	resp.size = ud.size - (p - ud.data);
 	resp.data = p;
 
-	ret = gnutls_x509_crt_init(&issuer);
-	if (ret < 0) {
-		fprintf(stderr, "Memory error\n");
-		ret = -1;
-		goto cleanup;
-	}
 	ret = gnutls_x509_crt_list_import2(issuers, issuers_size, &resp,
 					   GNUTLS_X509_FMT_DER, 0);
 	if (ret < 0) {
