@@ -248,7 +248,7 @@ int gnutls_pcert_list_import_x509_file(
 	int ret, ret2;
 	unsigned i;
 	gnutls_x509_crt_t *crts = NULL;
-	unsigned crts_size = 0;
+	unsigned crts_size = 0, sorted_size;
 	gnutls_datum_t data = { NULL, 0 };
 
 	if (gnutls_url_is_supported(file) != 0) {
@@ -287,13 +287,16 @@ int gnutls_pcert_list_import_x509_file(
 		goto cleanup;
 	}
 
-	ret = gnutls_pcert_import_x509_list(pcert_list, crts, &crts_size,
+	/* Sorting may drop certificates from the list.
+	 * Keep crts_size so that all of them are deinitialized below. */
+	sorted_size = crts_size;
+	ret = gnutls_pcert_import_x509_list(pcert_list, crts, &sorted_size,
 					    flags);
 	if (ret < 0) {
 		gnutls_assert();
 		goto cleanup;
 	}
-	*pcert_list_size = crts_size;
+	*pcert_list_size = sorted_size;
 
 	ret = 0;
 cleanup:
