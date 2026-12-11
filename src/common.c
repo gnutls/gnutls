@@ -148,6 +148,7 @@ static void print_x509_info(gnutls_session_t session, FILE *out, int flag,
 		if (ret < 0) {
 			fprintf(stderr, "Decoding error: %s\n",
 				gnutls_strerror(ret));
+			gnutls_x509_crt_deinit(crt);
 			return;
 		}
 
@@ -169,6 +170,7 @@ static void print_x509_info(gnutls_session_t session, FILE *out, int flag,
 			if (ret < 0) {
 				fprintf(stderr, "Encoding error: %s\n",
 					gnutls_strerror(ret));
+				gnutls_x509_crt_deinit(crt);
 				return;
 			}
 
