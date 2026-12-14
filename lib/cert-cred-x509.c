@@ -718,7 +718,7 @@ int gnutls_certificate_set_x509_key(gnutls_certificate_credentials_t res,
 {
 	int ret;
 	int npcerts = 0;
-	gnutls_privkey_t pkey;
+	gnutls_privkey_t pkey = NULL;
 	gnutls_pcert_st *pcerts = NULL;
 	gnutls_str_array_t names;
 
