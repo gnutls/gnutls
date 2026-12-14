@@ -70,7 +70,7 @@ static void cipher_mac_bench(int algo, int mac_algo, int size)
 	int keysize = gnutls_cipher_get_key_size(algo);
 	int step = size * 1024;
 	struct benchmark_st st;
-	void *output, *input;
+	void *output = NULL, *input = NULL;
 	unsigned char c, *i;
 
 	_key = malloc(keysize);
@@ -112,6 +112,7 @@ static void cipher_mac_bench(int algo, int mac_algo, int size)
 	ret = gnutls_cipher_init(&ctx, algo, &key, &iv);
 	if (ret < 0) {
 		fprintf(stderr, "error: %s\n", gnutls_strerror(ret));
+		gnutls_hmac_deinit(mac_ctx, NULL);
 		goto leave;
 	}
 
@@ -238,9 +239,9 @@ static void cipher_bench(int algo, int size, int aead)
 	}
 	stop_benchmark(&st, NULL, 1);
 
+leave:
 	FREE(input);
 	FREE(output);
-leave:
 	free(_key);
 	free(_iv);
 }
@@ -258,8 +259,10 @@ static void mac_bench(int algo, int size)
 	i = input;
 
 	_key = malloc(key_size);
-	if (_key == NULL)
+	if (_key == NULL) {
+		FREE(input);
 		return;
+	}
 	memset(_key, 0xf0, key_size);
 
 	printf("%16s ", gnutls_mac_get_name(algo));

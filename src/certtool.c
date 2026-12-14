@@ -2964,6 +2964,8 @@ void generate_pkcs8(common_info_st *cinfo)
 	}
 
 	fwrite(lbuffer, 1, size, outfile);
+
+	gnutls_x509_privkey_deinit(key);
 }
 
 #include <gnutls/pkcs12.h>
