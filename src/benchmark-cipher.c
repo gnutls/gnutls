@@ -70,7 +70,7 @@ static void cipher_mac_bench(int algo, int mac_algo, int size)
 	int keysize = gnutls_cipher_get_key_size(algo);
 	int step = size * 1024;
 	struct benchmark_st st;
-	void *output, *input;
+	void *output = NULL, *input = NULL;
 	unsigned char c, *i;
 
 	_key = malloc(keysize);
