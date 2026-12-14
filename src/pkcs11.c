@@ -32,6 +32,7 @@
 #include <unistd.h>
 #include <string.h>
 #include <stdint.h>
+#include <stdbool.h>
 #include "common.h"
 
 #include <p11-kit/pkcs11.h>
@@ -1056,6 +1057,7 @@ static void find_same_privkey_with_id(const char *url, gnutls_x509_crt_t crt,
 	size_t size;
 	char *purl;
 	unsigned otype;
+	bool found = false;
 
 	ret = gnutls_pubkey_init(&pubkey);
 	if (ret < 0) {
@@ -1087,10 +1089,7 @@ static void find_same_privkey_with_id(const char *url, gnutls_x509_crt_t crt,
 		app_exit(1);
 	}
 
-	if (obj_list_size == 0)
-		return;
-
-	for (i = 0; i < obj_list_size; i++) {
+	for (i = 0; i < obj_list_size && !found; i++) {
 		purl = NULL;
 		pubkey = NULL;
 		privkey = NULL;
@@ -1170,8 +1169,7 @@ static void find_same_privkey_with_id(const char *url, gnutls_x509_crt_t crt,
 			}
 
 			memcpy(cid->data, buf, size);
-
-			return;
+			found = true;
 		}
 
 	cont:
@@ -1180,9 +1178,14 @@ static void find_same_privkey_with_id(const char *url, gnutls_x509_crt_t crt,
 		if (pubkey)
 			gnutls_pubkey_deinit(pubkey);
 		gnutls_pkcs11_obj_deinit(obj_list[i]);
+		gnutls_free(praw2.data);
 		gnutls_free(purl);
 	}
+
+	for (; i < obj_list_size; i++)
+		gnutls_pkcs11_obj_deinit(obj_list[i]);
 	gnutls_free(obj_list);
+	gnutls_free(praw.data);
 	UNFIX;
 	return;
 }
