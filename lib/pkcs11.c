@@ -3808,17 +3808,23 @@ int gnutls_x509_crt_list_import_pkcs11(gnutls_x509_crt_t *certs,
 	int ret;
 
 	for (i = 0; i < cert_max; i++) {
-		ret = gnutls_x509_crt_init(&certs[i]);
+		gnutls_x509_crt_t cert = NULL;
+
+		ret = gnutls_x509_crt_init(&cert);
 		if (ret < 0) {
 			gnutls_assert();
+			gnutls_x509_crt_deinit(cert);
 			goto cleanup;
 		}
 
-		ret = gnutls_x509_crt_import_pkcs11(certs[i], objs[i]);
+		ret = gnutls_x509_crt_import_pkcs11(cert, objs[i]);
 		if (ret < 0) {
 			gnutls_assert();
+			gnutls_x509_crt_deinit(cert);
 			goto cleanup;
 		}
+
+		certs[i] = cert;
 	}
 
 	return 0;
