@@ -102,7 +102,8 @@ static int bindtoaddress(char *addrport)
 	}
 
 	if (!rp) {
-		fprintf(stderr, "Error binding to %s:%s: %m\n", addr, port);
+		fprintf(stderr, "Error binding to %s:%s: %s\n", addr, port,
+			strerror(errno));
 		freeaddrinfo(result);
 		return -1;
 	}
@@ -160,7 +161,8 @@ static int connecttoaddress(char *addrport)
 	}
 
 	if (!rp) {
-		fprintf(stderr, "Error connecting to %s:%s: %m\n", addr, port);
+		fprintf(stderr, "Error connecting to %s:%s: %s\n", addr, port,
+			strerror(errno));
 		freeaddrinfo(result);
 		return -1;
 	}
