@@ -400,7 +400,7 @@ cleanup:
 nb_timeout:
 	/* The flight was flushed successfully; EAGAIN now means waiting for
 	 * a peer response or retransmission timer, not socket writability. */
-	session->internals.direction = 0;
+	session->internals.direction = false;
 	if (buf != NULL)
 		gnutls_free(buf);
 
@@ -424,7 +424,7 @@ int _dtls_wait_and_retransmit(gnutls_session_t session)
 		if (ret == 0) {
 			/* The final flight was flushed successfully. Wait for
 			 * the peer's response, not further socket writability. */
-			session->internals.direction = 0;
+			session->internals.direction = false;
 			RETURN_DTLS_EAGAIN_OR_TIMEOUT(session, 0);
 		} else
 			return gnutls_assert_val(ret);
