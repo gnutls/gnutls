@@ -533,6 +533,15 @@ error:
 
 #define MAX_PEM_HEADER_SIZE 25
 
+/* Checks whether the @size bytes at @ptr start with the PEM label
+ * @label. */
+static bool pem_label_matches(const char *ptr, size_t size, const char *label)
+{
+	size_t label_size = strlen(label);
+
+	return size > label_size && memeq(ptr, label, label_size);
+}
+
 /**
  * gnutls_x509_privkey_import:
  * @key: The data to store the parsed key
@@ -570,7 +579,7 @@ int gnutls_x509_privkey_import(gnutls_x509_privkey_t key,
 	/* If the Certificate is in PEM format then decode it
 	 */
 	if (format == GNUTLS_X509_FMT_PEM) {
-		unsigned left;
+		unsigned left, label_left;
 		char *ptr;
 		uint8_t *begin_ptr;
 
@@ -599,36 +608,33 @@ int gnutls_x509_privkey_import(gnutls_x509_privkey_t key,
 						     (ptrdiff_t)data->data);
 
 				ptr += sizeof("-----BEGIN ") - 1;
+				label_left = left - (sizeof("-----BEGIN ") - 1);
 
-				if (left > sizeof(PEM_KEY_RSA) &&
-				    memeq(ptr, PEM_KEY_RSA,
-					  sizeof(PEM_KEY_RSA) - 1)) {
+				if (pem_label_matches(ptr, label_left,
+						      PEM_KEY_RSA)) {
 					result = _gnutls_fbase64_decode(
 						PEM_KEY_RSA, begin_ptr, left,
 						&_data);
 					if (result >= 0)
 						key->params.algo =
 							GNUTLS_PK_RSA;
-				} else if (left > sizeof(PEM_KEY_ECC) &&
-					   memeq(ptr, PEM_KEY_ECC,
-						 sizeof(PEM_KEY_ECC) - 1)) {
+				} else if (pem_label_matches(ptr, label_left,
+							     PEM_KEY_ECC)) {
 					result = _gnutls_fbase64_decode(
 						PEM_KEY_ECC, begin_ptr, left,
 						&_data);
 					if (result >= 0)
 						key->params.algo = GNUTLS_PK_EC;
-				} else if (left > sizeof(PEM_KEY_DSA) &&
-					   memeq(ptr, PEM_KEY_DSA,
-						 sizeof(PEM_KEY_DSA) - 1)) {
+				} else if (pem_label_matches(ptr, label_left,
+							     PEM_KEY_DSA)) {
 					result = _gnutls_fbase64_decode(
 						PEM_KEY_DSA, begin_ptr, left,
 						&_data);
 					if (result >= 0)
 						key->params.algo =
 							GNUTLS_PK_DSA;
-				} else if (left > sizeof(PEM_KEY_ML_DSA) &&
-					   memeq(ptr, PEM_KEY_ML_DSA,
-						 sizeof(PEM_KEY_ML_DSA) - 1)) {
+				} else if (pem_label_matches(ptr, label_left,
+							     PEM_KEY_ML_DSA)) {
 					result = _gnutls_fbase64_decode(
 						PEM_KEY_ML_DSA, begin_ptr, left,
 						&_data);
@@ -639,17 +645,14 @@ int gnutls_x509_privkey_import(gnutls_x509_privkey_t key,
 				}
 
 				if (key->params.algo == GNUTLS_PK_UNKNOWN &&
-				    left >= sizeof(PEM_KEY_PKCS8)) {
-					if (memeq(ptr, PEM_KEY_PKCS8,
-						  sizeof(PEM_KEY_PKCS8) - 1)) {
-						result = _gnutls_fbase64_decode(
-							PEM_KEY_PKCS8,
-							begin_ptr, left,
-							&_data);
-						if (result >= 0) {
-							/* signal for PKCS #8 keys */
-							key->params.algo = -1;
-						}
+				    pem_label_matches(ptr, label_left,
+						      PEM_KEY_PKCS8)) {
+					result = _gnutls_fbase64_decode(
+						PEM_KEY_PKCS8, begin_ptr, left,
+						&_data);
+					if (result >= 0) {
+						/* signal for PKCS #8 keys */
+						key->params.algo = -1;
 					}
 				}
 			}
@@ -866,18 +869,11 @@ int gnutls_x509_privkey_import2(gnutls_x509_privkey_t key,
 			}
 
 			if (ptr != NULL) {
-				if ((left > sizeof(PEM_KEY_RSA) &&
-				     memeq(ptr, PEM_KEY_RSA,
-					   sizeof(PEM_KEY_RSA) - 1)) ||
-				    (left > sizeof(PEM_KEY_ECC) &&
-				     memeq(ptr, PEM_KEY_ECC,
-					   sizeof(PEM_KEY_ECC) - 1)) ||
-				    (left > sizeof(PEM_KEY_DSA) &&
-				     memeq(ptr, PEM_KEY_DSA,
-					   sizeof(PEM_KEY_DSA) - 1)) ||
-				    (left > sizeof(PEM_KEY_ML_DSA) &&
-				     memeq(ptr, PEM_KEY_ML_DSA,
-					   sizeof(PEM_KEY_ML_DSA) - 1))) {
+				if (pem_label_matches(ptr, left, PEM_KEY_RSA) ||
+				    pem_label_matches(ptr, left, PEM_KEY_ECC) ||
+				    pem_label_matches(ptr, left, PEM_KEY_DSA) ||
+				    pem_label_matches(ptr, left,
+						      PEM_KEY_ML_DSA)) {
 					head_enc = 0;
 				}
 			}
