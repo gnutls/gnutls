@@ -154,6 +154,87 @@ static void start(gnutls_cipher_algorithm_t algo, size_t plaintext_size,
 	gnutls_cipher_deinit(ch);
 }
 
+static void check_decrypt3_lengths(gnutls_cipher_algorithm_t algo)
+{
+	int ret;
+	gnutls_cipher_hd_t ch;
+	uint8_t key16[64];
+	uint8_t iv16[32];
+	uint8_t plaintext[128];
+	uint8_t ciphertext[128];
+	size_t block_size;
+	size_t size;
+	size_t ciphertext_size;
+	gnutls_datum_t key, iv;
+
+	success("%s decrypt3 lengths\n", gnutls_cipher_get_name(algo));
+
+	block_size = gnutls_cipher_get_block_size(algo);
+
+	key.data = key16;
+	key.size = gnutls_cipher_get_key_size(algo);
+	assert(key.size <= sizeof(key16));
+
+	iv.data = iv16;
+	iv.size = gnutls_cipher_get_iv_size(algo);
+	assert(iv.size <= sizeof(iv16));
+
+	memset(iv.data, 0xff, iv.size);
+	memset(key.data, 0xfe, key.size);
+	memset(plaintext, 0xfa, sizeof(plaintext));
+
+	ret = gnutls_cipher_init(&ch, algo, &key, &iv);
+	if (ret < 0) {
+		fail("gnutls_cipher_init failed\n");
+	}
+
+	ciphertext_size = sizeof(ciphertext);
+	ret = gnutls_cipher_encrypt3(ch, plaintext, 11, ciphertext,
+				     &ciphertext_size,
+				     GNUTLS_CIPHER_PADDING_PKCS7);
+	if (ret < 0) {
+		fail("gnutls_cipher_encrypt3 failed\n");
+	}
+
+	/* Empty ciphertext */
+	size = 0;
+	ret = gnutls_cipher_decrypt3(ch, ciphertext, 0, plaintext, &size,
+				     GNUTLS_CIPHER_PADDING_PKCS7);
+	if (ret != GNUTLS_E_DECRYPTION_FAILED) {
+		fail("gnutls_cipher_decrypt3 succeeded on empty ciphertext\n");
+	}
+
+	/* The output buffer is larger than the ciphertext */
+	size = sizeof(plaintext);
+	ret = gnutls_cipher_decrypt3(ch, ciphertext, ciphertext_size, plaintext,
+				     &size, GNUTLS_CIPHER_PADDING_PKCS7);
+	if (ret < 0) {
+		fail("gnutls_cipher_decrypt3 failed\n");
+	}
+
+	if (size != 11) {
+		fail("size does not match: %zu (expected 11)\n", size);
+	}
+
+	/* Ciphertext that is not a multiple of the block size */
+	size = sizeof(plaintext);
+	ret = gnutls_cipher_decrypt3(ch, ciphertext, block_size + 1, plaintext,
+				     &size, GNUTLS_CIPHER_PADDING_PKCS7);
+	if (ret != GNUTLS_E_DECRYPTION_FAILED) {
+		fail("gnutls_cipher_decrypt3 succeeded on partial block\n");
+	}
+
+	/* The output buffer is shorter than the ciphertext */
+	size = block_size;
+	ret = gnutls_cipher_decrypt3(ch, ciphertext, 2 * block_size, plaintext,
+				     &size, GNUTLS_CIPHER_PADDING_PKCS7);
+	if (ret != GNUTLS_E_SHORT_MEMORY_BUFFER) {
+		fail("gnutls_cipher_decrypt3 succeeded on a short buffer\n");
+	}
+
+	gnutls_cipher_deinit(ch);
+}
+
 void doit(void)
 {
 	int ret;
@@ -175,6 +256,11 @@ void doit(void)
 
 	start(GNUTLS_CIPHER_AES_128_CBC, 0, 0);
 	start(GNUTLS_CIPHER_AES_128_CBC, 80, 0);
+
+	check_decrypt3_lengths(GNUTLS_CIPHER_AES_128_CBC);
+	if (!gnutls_fips140_mode_enabled()) {
+		check_decrypt3_lengths(GNUTLS_CIPHER_CAMELLIA_128_CBC);
+	}
 
 	gnutls_global_deinit();
 }
